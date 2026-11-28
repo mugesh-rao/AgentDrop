@@ -4,6 +4,8 @@
 > It explains how the app looks, which parts already exist, and how to add a page that matches the rest.
 > If this guide and the code disagree, the code in `src/components/ui` and `src/index.css` is the truth. Update this file in the same change.
 
+**Planning the real Docs editor and sync?** Read [Docs-Plan.md](../Tech/Docs-Plan.md).
+
 **Product in one line:** AgentDrop is a live shared drive where remote teams and their AI agents work in the same encrypted folders. Files stream peer-to-peer, and each one can be assigned to a person or an agent. See [agent_drive_prd.md](../agent_drive_prd.md).
 
 ---
@@ -53,10 +55,14 @@ apps/desktop/
     ├── App.tsx                   Routes + global modals + Toaster
     ├── lib/
     │   ├── cn.ts                 className joiner
-    │   └── tokens.ts             Status → colour maps (use these, never hand-pick)
+    │   ├── tokens.ts             Status → colour maps (use these, never hand-pick)
+    │   ├── markdown.ts           Block splitting, headings, task toggle (Docs)
+    │   └── docsSync.ts           Demo sync between tabs (replaced by the daemon later)
     ├── types/workspace.ts        All data types
     ├── data/mockData.ts          Demo data (replace with real API later)
+    ├── data/mockDocs.ts          Demo pages for Docs
     ├── store/useWorkspaceStore.ts  Zustand store: data, UI state, actions, toasts
+    ├── store/useDocsStore.ts     Docs pages, online/offline, pending edits
     ├── components/
     │   ├── ui/
     │   │   ├── primitives.tsx    Icon, Button, IconButton, Card, CardHeader, Divider, Badge,
@@ -73,6 +79,7 @@ apps/desktop/
     │   │   ├── Sidebar.tsx       Logo + workspace, main nav, promo, storage, bottom links
     │   │   └── Page.tsx          Page, PageHeader, SplitView
     │   ├── assign/AssignForm.tsx Reusable "assign to person or agent" form
+    │   ├── docs/                 Markdown (renderer), BlockEditor, PasteMarkdownModal
     │   └── modals/
     │       ├── AppModals.tsx     AssignFileModal, DropFilesModal, InviteTeamModal, ConnectAgentModal
     │       └── SettingsModal.tsx Settings window (10 sections)
@@ -203,7 +210,7 @@ Sidebar toggle, global search button (goes to `/search`), drive mount chip (clic
 
 ### 4.3 Sidebar
 - **Top:** `LogoMark` + "AgentDrop" + lavender plan badge + workspace name. Clicking it opens the workspace switcher.
-- **Main nav (in this order):** Home, Drops, Assignments, Files, Branches, Agents, Search, Audit log.
+- **Main nav (in this order):** Home, Drops, Assignments, Files, Docs, Branches, Agents, Search, Audit log.
   - A count pill shows how many items need attention. Blue (`hot`) means live activity (Drops); grey means a plain count.
 - **Bottom:** "Agents are free" promo card (dismissible, opens Connect agent), storage meter (opens Settings → Storage), then Invite your team, Settings, Help.
 - **Collapsed (64px):** icons only, with a blue dot instead of a count.
@@ -216,6 +223,7 @@ Sidebar toggle, global search button (goes to `/search`), drive mount chip (clic
 | `/drops` | `DropsPage` | List + detail | Live transfers, chunk swarm, inline assign |
 | `/assignments` | `AssignmentsPage` | Board + detail | Needs review → In progress → Approved |
 | `/files`, `/files/:folderId` | `FilesPage` | Cards / table + detail | Shared folders, file explorer, versions, lineage |
+| `/docs`, `/docs/:docId` | `DocsPage` | Document | Shared notes: paste markdown, edit, sync offline → online |
 | `/branches` | `BranchesPage` | List + detail | Review agent branches: merge or discard |
 | `/agents` | `AgentsPage` | Table + detail | Connected agents, access, MCP |
 | `/search` | `SearchPage` | Centered tool | Search inside files, files, people |
@@ -272,7 +280,15 @@ Use CSS grid with the same `grid-cols-[...]` template on the header and the rows
 ### E. Centered tool (Search)
 `<Page className="max-w-[920px]">`, a serif hero title, a large 56px input, a `Segmented` scope switch, then grouped results with `.eyebrow` section labels.
 
-### F. Settings window
+### F. Document (Docs)
+Three columns: a **248px page list** (title, one-line subtitle, search, pages grouped by folder), the **document** (a 56px header bar with breadcrumb, presence avatars, sync status, mode switch and details toggle, then a centered `max-w-[760px]` article), and an optional **288px details panel** (sync card, here now, outline, history, file path, Export and Assign).
+- Inside a document, `#` headings use the serif; `##` and below use medium sans.
+- Editing is click-a-block. `Esc` closes it, `Ctrl+Enter` adds a block, and the "Add" row inserts block types.
+- **Sync status is always visible:** "Saving…" (blue live dot) → "Synced" (green) → amber "Offline · N changes waiting" with a **Go online** button.
+- A conflict never overwrites: keep a copy and explain it with an amber `Callout`.
+- Render user markdown only with `components/docs/Markdown.tsx`. Never use `dangerouslySetInnerHTML`; links allow `http`, `https` and `mailto` only.
+
+### G. Settings window
 `SettingsModal` (1000 × 680): a `bg-frame` rail with grouped nav (SETTINGS / ACCOUNT), a serif section title, and content built from `Section` → `Group` → `Row`/`ToggleRow`. Option choices use **selectable cards** (selected: `bg-lav-bg/60 ring-2 ring-lav-line` + check). Footer: "Changes apply right away." + black **Save and close**.
 
 ---
@@ -332,6 +348,9 @@ Import everything from `src/components/ui`. Extend these components; don't copy 
 ### Feature components
 | Component | Use |
 | :--- | :--- |
+| `Markdown`, `MarkdownBlock` (`components/docs`) | Safe rendering of markdown with task checkboxes, tables, code and @mentions |
+| `BlockEditor` (`content`, `onChange`) | Click-to-edit markdown page |
+| `PasteMarkdownModal` | Paste or drop `.md`, preview, create or append |
 | `AssignForm` | Any place that assigns a file: @-mention picker (agents + people), status, note |
 | `AssignFileModal` | Open with `openAssignModal({ fileName, folderPath, fileId, folderId, kind })` |
 | `DropFilesModal` | `openDropModal(folderId?)` |
@@ -403,8 +422,9 @@ Technical words (MCP, BLAKE3, QUIC, R2) may appear as secondary detail, in eyebr
 
 ## 10. State and data
 
-- **One store:** `useWorkspaceStore` (Zustand). It holds the data (folders, files, transfers, assignments, agents, teammates, branches, audit, notifications, settings), the UI state (sidebar, modals, settings section, toast) and every action.
+- **Main store:** `useWorkspaceStore` (Zustand). It holds the data (folders, files, transfers, assignments, agents, teammates, branches, audit, notifications, settings), the UI state (sidebar, modals, settings section, toast) and every action.
 - **Components don't mutate data directly.** Add an action to the store that updates state **and** calls `showToast`.
+- **Docs** have their own `useDocsStore`, because their data comes from the sync engine. It still shows feedback through `showToast`. Don't add more stores without a similar reason.
 - **Types** live in `types/workspace.ts`. Add a type before adding data.
 - **Mock data** lives in `data/mockData.ts`. Make it realistic: real-looking names, sizes and times; a mix of people and agents; at least one warning case.
 - `useAssignee(id)` resolves an id to a person or an agent.
@@ -515,8 +535,6 @@ Put it in `components/modals/`, keep its open state in the store (`xOpen` + `set
 
 | File | What to take from it |
 | :--- | :--- |
-| [v1-home-overview.png](../ui/concepts/v1-home-overview.png) | Overall look: frame, sidebar, cards, stats, usage bars, heatmap, review list |
-| [v2-drops-assign.png](../ui/concepts/v2-drops-assign.png) | List + detail, chunk swarm, @-mention assign |
-| [v3-settings-storage.png](../ui/concepts/v3-settings-storage.png) | Settings window: rail, serif title, selectable cards, toggle groups |
-| [ui/references/](../ui/references/) | The original style inspiration (Flow app): spacing, eyebrows, popovers, modals |
-| [brand/logo-d-sliced-drop.png](../brand/logo-d-sliced-drop.png) | Logo. The code version is `LogoMark` in `visuals.tsx` |
+| [logo-d-sliced-drop.png](logo-d-sliced-drop.png) | Logo. The code version is `LogoMark` in `visuals.tsx` |
+
+The concept mockups this design was built from (Home overview, Drops & Assign, Settings, and the Flow references) used to live in `docs/ui/`. That folder is no longer in the repository, so **the running app is the visual reference**.

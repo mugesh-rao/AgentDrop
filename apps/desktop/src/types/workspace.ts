@@ -226,3 +226,31 @@ export interface AppSettings {
   notifyStale: boolean
   lanFirst: boolean
 }
+
+export interface DocPresence {
+  id: string
+  name: string
+  type: 'human' | 'agent'
+  activity: string
+}
+
+export interface DocHistoryEntry {
+  id: string
+  who: string
+  type: 'human' | 'agent'
+  note: string
+  time: string
+}
+
+export interface DocItem {
+  id: string
+  title: string
+  folderId: string
+  /** Markdown source. Becomes a Yjs document in phase 1 (docs/Tech/Docs-Plan.md). */
+  content: string
+  updatedAt: string
+  updatedBy: string
+  presence: DocPresence[]
+  history: DocHistoryEntry[]
+  conflictOf?: string
+}

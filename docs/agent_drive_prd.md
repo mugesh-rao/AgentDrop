@@ -470,4 +470,22 @@ Skip team memory and permissions rules until people use those three. Test it sim
 ## Watch out for
 - **Read isn't the same as used.** An agent may open 50 files and rely on 3.
 - **The local folder is harder to track.** MCP calls with a token identify the agent; plain file reads may not.
-- **Encryption.** The context has to be built on the device, or the server would see your content.
+- **Encryption.** The context has to be built on the device, or the server would see your content.I’d build **AgentDrop as a local-first client file inbox for remote teams**. Start with **small bookkeeping firms that already organize work in folders** and collect supporting documents from clients every month. Sell directly to the firm owner or bookkeeping lead.
+
+### What it would do
+
+A bookkeeper sends one link asking for March bank statements, receipts, and invoice PDFs. The client opens it on their phone, sees what’s missing, and uploads files against each request. AgentDrop delivers those files into the team’s chosen desktop folder. If a client uploads February’s statement, the bookkeeper can request a replacement for that item while keeping everything else marked complete.
+
+When the work is done, the firm sends the final report through a separate, recipient-specific link. The team can see **which version it sent, to whom, and when**.
+
+### What I’d build first
+
+1. **A two-way client link.** Clients upload PDFs, images, and spreadsheets in their browser and receive final files through the same client workspace. Use email verification for sensitive exchanges. The client can do this without installing the desktop app.
+2. **A request that lands in a real folder.** Let the team connect each request to a folder it already uses, such as `Clients / Miller / March Close`. For uploads that arrive while the team is offline, use a temporary encrypted relay and deliver them when the desktop reconnects. That’s the local-first promise I’d test.
+3. **A checklist that shows what’s actually ready.** Give each item a status such as **Missing**, **Received**, **Needs replacement**, or **Accepted**. Start with manual review. If teams repeatedly catch duplicates or wrong-month statements, add on-device checks for those two cases.
+
+**The hard part:** Dropbox already collects files from people without accounts, and Content Snare already handles checklists and reminders. Your advantage has to be strong enough that a firm chooses AgentDrop because **client uploads go straight into the folders where its team works**, with a clear record of what came in and what went back out. [Dropbox file requests](https://help.dropbox.com/en-us/share/create-file-request) · [Content Snare](https://contentsnare.com/)
+
+I’d expand to **small law firms** after proving the workflow. The equivalent is a matter folder with evidence photos, signed PDFs, and document requests. Clio already offers a client portal, so I’d interview firms that still exchange attachments and organize matters in folders. [Clio for Clients](https://www.clio.com/clients/)
+
+**My build decision:** pilot one monthly close with three bookkeeping firms. Measure how many follow-ups they send, how much time they spend sorting files, and whether they choose to use AgentDrop again next month. Repeat use is the evidence I’d want before adding more industries, AI features, or P2P transfer.

@@ -7,6 +7,7 @@ import { AgentsPage } from './pages/AgentsPage'
 import { AssignmentsPage } from './pages/AssignmentsPage'
 import { AuditLogPage } from './pages/AuditLogPage'
 import { BranchesPage } from './pages/BranchesPage'
+import { DocsPage } from './pages/DocsPage'
 import { DropsPage } from './pages/DropsPage'
 import { FilesPage } from './pages/FilesPage'
 import { HomePage } from './pages/HomePage'
@@ -33,6 +34,8 @@ export function App() {
           <Route path="/assignments" element={<AssignmentsPage />} />
           <Route path="/files" element={<FilesPage />} />
           <Route path="/files/:folderId" element={<FilesPage />} />
+          <Route path="/docs" element={<DocsPage />} />
+          <Route path="/docs/:docId" element={<DocsPage />} />
           <Route path="/branches" element={<BranchesPage />} />
           <Route path="/agents" element={<AgentsPage />} />
           <Route path="/search" element={<SearchPage />} />
