@@ -5,6 +5,8 @@
 >
 > **Status:** the screen is built with demo sync (see [§2](#2-what-exists-today)). The real editor and sync engine are planned below.
 > **Related:** [Design.md](../brand/Design.md) · [PRD](../agent_drive_prd.md) · [Tech.md](Tech.md) · Library data checked 2026-11-28.
+>
+> **Backend update:** [Backend-Plan.md §12](Backend-Plan.md#12-docs) drops `y-indexeddb`. The daemon on the same machine stores every update, so the webview doesn't need its own offline copy. Where this file mentions `y-indexeddb`, read "the local daemon". The Go side uses `reearth/ygo`.
 
 ---
 
