@@ -263,7 +263,7 @@ Give people and many kinds of AI agents (local IDEs and cloud sandboxes) **one r
 
 ## 5. Technical architecture
 
-**Locked-in choice:** Tauri v2 + React + Go sidecar. One Go engine powers both the desktop app and headless cloud sandboxes. Package, repository and build details are in [Tech.md](Tech.md).
+**Locked-in choice:** Tauri v2 + React + Go sidecar. One Go engine powers both the desktop app and headless cloud sandboxes. Package, repository and build details are in [Tech.md](Tech/Tech.md).
 
 ### 5.1 System diagram
 

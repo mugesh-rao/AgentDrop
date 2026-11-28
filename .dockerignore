@@ -1,0 +1,9 @@
+.git
+.agents
+.env*
+apps
+docs
+**/node_modules
+**/target
+**/dist
+*.exe

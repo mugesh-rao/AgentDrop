@@ -1,5 +1,7 @@
 import { useEffect, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { bootstrapDaemon, getClients } from '../../services/dataSource'
+import { applyDaemonEventToStore, applySnapshotToStore } from '../../services/storeSync'
 import { useWorkspaceStore } from '../../store/useWorkspaceStore'
 import { Sidebar } from './Sidebar'
 import { TopBar } from './TopBar'
@@ -29,9 +31,38 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [navigate, openSettings, toggleSidebar])
 
-  // Live transfer progress
+  // Connect to local agentdropd daemon (or fall back to demo mode)
   useEffect(() => {
-    const id = window.setInterval(tickTransfers, 1500)
+    let stop: (() => void) | undefined
+    void bootstrapDaemon({
+      onSnapshot: applySnapshotToStore,
+      onEvent: applyDaemonEventToStore,
+      onStatusChange: (status) => {
+        if (status === 'ready') {
+          const clients = getClients()
+          if (clients) {
+            void clients.settings
+              .getInfrastructureConfig({ workspaceId: '' })
+              .then((cfg) => {
+                if (!cfg.onboardingCompleted) {
+                  useWorkspaceStore.getState().setOnboardingOpen(true)
+                }
+              })
+              .catch(() => {})
+          }
+        }
+      },
+    }).then((cleanup) => {
+      stop = cleanup
+    })
+    return () => stop?.()
+  }, [])
+
+  // Demo transfer progress only when running without daemon
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      if (!getClients()) tickTransfers()
+    }, 1500)
     return () => window.clearInterval(id)
   }, [tickTransfers])
 

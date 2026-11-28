@@ -29,7 +29,6 @@ import {
   StatusDot,
   UsageBar,
 } from '../components/ui'
-import { CURRENT_USER, SYNC_HEATMAP } from '../data/mockData'
 import { useWorkspaceStore } from '../store/useWorkspaceStore'
 
 function greeting() {
@@ -39,7 +38,7 @@ function greeting() {
 
 export function HomePage() {
   const navigate = useNavigate()
-  const { transfers, agents, branches, assignments, activity, openDropModal, mergeBranch, teammates } = useWorkspaceStore()
+  const { currentUser, syncHeatmap, transfers, agents, branches, assignments, activity, openDropModal, mergeBranch, teammates } = useWorkspaceStore()
 
   const active = transfers.filter((t) => t.progress < 100)
   const recent = [...active, ...transfers.filter((t) => t.progress >= 100)].slice(0, 5)
@@ -52,7 +51,7 @@ export function HomePage() {
     <Page>
       <PageHeader
         title="Home"
-        subtitle={`${greeting()}, ${CURRENT_USER.name.split(' ')[0]}. ${active.length} files are moving and ${reviewBranches.length + reviewAssignments.length} things need you.`}
+        subtitle={`${greeting()}, ${currentUser.name.split(' ')[0]}. ${active.length} files are moving and ${reviewBranches.length + reviewAssignments.length} things need you.`}
         actions={
           <Button variant="primary" icon={PlusSignIcon} onClick={() => openDropModal()}>
             Drop files
@@ -160,7 +159,7 @@ export function HomePage() {
         <Card>
           <CardHeader title="38 day sync streak" eyebrow="Longest streak | 52 days" />
           <div className="mt-4">
-            <Heatmap weeks={SYNC_HEATMAP} months={['Aug', 'Sep', 'Oct', 'Nov']} streakFrom={streakFrom} />
+            <Heatmap weeks={syncHeatmap} months={['Aug', 'Sep', 'Oct', 'Nov']} streakFrom={streakFrom} />
           </div>
           <div className="mt-4 flex items-center justify-between">
             <HeatLegend />

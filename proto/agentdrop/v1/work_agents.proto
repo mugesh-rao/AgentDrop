@@ -1,0 +1,332 @@
+syntax = "proto3";
+
+package agentdrop.v1;
+
+import "agentdrop/v1/common.proto";
+
+option go_package = "github.com/agentdrop/agentdrop/internal/gen/agentdrop/v1;agentdropv1";
+
+service AssignmentService {
+  rpc Assign(AssignRequest) returns (AssignResponse);
+  rpc UpdateStatus(UpdateAssignmentStatusRequest) returns (UpdateAssignmentStatusResponse);
+  rpc RequestRedo(RequestRedoRequest) returns (RequestRedoResponse);
+  rpc List(ListAssignmentsRequest) returns (ListAssignmentsResponse);
+  rpc Comment(CommentAssignmentRequest) returns (CommentAssignmentResponse);
+}
+
+message AssignRequest {
+  string workspace_id = 1;
+  string target_type = 2; // file | doc | folder
+  string target_id = 3;
+  string assignee_id = 4;
+  ActorType assignee_type = 5;
+  string instructions = 6;
+  AssignmentStatus status = 7;
+  int64 due_at_ms = 8;
+  string client_id = 9;
+}
+message AssignResponse {
+  Assignment assignment = 1;
+}
+
+message UpdateAssignmentStatusRequest {
+  string workspace_id = 1;
+  string assignment_id = 2;
+  AssignmentStatus status = 3;
+  string note = 4;
+}
+message UpdateAssignmentStatusResponse {
+  Assignment assignment = 1;
+}
+
+message RequestRedoRequest {
+  string workspace_id = 1;
+  string assignment_id = 2;
+  string note = 3;
+}
+message RequestRedoResponse {
+  Assignment assignment = 1;
+}
+
+message ListAssignmentsRequest {
+  string workspace_id = 1;
+  string assignee_id = 2;
+  AssignmentStatus status = 3;
+}
+message ListAssignmentsResponse {
+  repeated Assignment assignments = 1;
+}
+
+message CommentAssignmentRequest {
+  string workspace_id = 1;
+  string assignment_id = 2;
+  string comment = 3;
+}
+message CommentAssignmentResponse {}
+
+service BranchService {
+  rpc ListBranches(ListBranchesRequest) returns (ListBranchesResponse);
+  rpc GetDiff(GetBranchDiffRequest) returns (GetBranchDiffResponse);
+  rpc Merge(MergeBranchRequest) returns (MergeBranchResponse);
+  rpc Discard(DiscardBranchRequest) returns (DiscardBranchResponse);
+  rpc Rebase(RebaseBranchRequest) returns (RebaseBranchResponse);
+  rpc ResolveConflict(ResolveConflictRequest) returns (ResolveConflictResponse);
+}
+
+message ListBranchesRequest {
+  string workspace_id = 1;
+}
+message ListBranchesResponse {
+  repeated Branch branches = 1;
+}
+
+message GetBranchDiffRequest {
+  string workspace_id = 1;
+  string branch_id = 2;
+  string path = 3;
+}
+message GetBranchDiffResponse {
+  string path = 1;
+  repeated DiffLine lines = 2;
+  string conflict_with = 3;
+}
+
+message MergeBranchRequest {
+  string workspace_id = 1;
+  string branch_id = 2;
+}
+message MergeBranchResponse {
+  Branch branch = 1;
+}
+
+message DiscardBranchRequest {
+  string workspace_id = 1;
+  string branch_id = 2;
+}
+message DiscardBranchResponse {
+  Branch branch = 1;
+}
+
+message RebaseBranchRequest {
+  string workspace_id = 1;
+  string branch_id = 2;
+}
+message RebaseBranchResponse {
+  Branch branch = 1;
+}
+
+message ResolveConflictRequest {
+  string workspace_id = 1;
+  string branch_id = 2;
+  string path = 3;
+  string choice = 4; // ours | theirs | custom
+  string custom_text = 5;
+}
+message ResolveConflictResponse {
+  Branch branch = 1;
+}
+
+service AgentService {
+  rpc ListAgents(ListAgentsRequest) returns (ListAgentsResponse);
+  rpc ConnectAgent(ConnectAgentRequest) returns (ConnectAgentResponse);
+  rpc RotateToken(RotateAgentTokenRequest) returns (RotateAgentTokenResponse);
+  rpc Disconnect(DisconnectAgentRequest) returns (DisconnectAgentResponse);
+  rpc ListRunners(ListRunnersRequest) returns (ListRunnersResponse);
+  rpc StartRun(StartRunRequest) returns (StartRunResponse);
+  rpc CancelRun(CancelRunRequest) returns (CancelRunResponse);
+  rpc AnswerPermission(AnswerPermissionRequest) returns (AnswerPermissionResponse);
+}
+
+message ListAgentsRequest {
+  string workspace_id = 1;
+}
+message ListAgentsResponse {
+  repeated Agent agents = 1;
+}
+
+message ConnectAgentRequest {
+  string workspace_id = 1;
+  string name = 2;
+  string tool = 3;
+  string connection = 4; // Local | Cloud
+  repeated AgentScope scopes = 5;
+  string token_ttl = 6;
+  string client_id = 7;
+}
+message ConnectAgentResponse {
+  Agent agent = 1;
+  string token = 2;
+  string config_snippet = 3;
+  string sandbox_credential = 4;
+}
+
+message RotateAgentTokenRequest {
+  string workspace_id = 1;
+  string agent_id = 2;
+  string token_ttl = 3;
+}
+message RotateAgentTokenResponse {
+  string token = 1;
+  string config_snippet = 2;
+}
+
+message DisconnectAgentRequest {
+  string workspace_id = 1;
+  string agent_id = 2;
+}
+message DisconnectAgentResponse {}
+
+message RunnerInfo {
+  string id = 1;
+  string name = 2;
+  string command = 3;
+  bool available = 4;
+}
+
+message ListRunnersRequest {}
+message ListRunnersResponse {
+  repeated RunnerInfo runners = 1;
+}
+
+message StartRunRequest {
+  string workspace_id = 1;
+  string assignment_id = 2;
+  string runner_id = 3;
+}
+message StartRunResponse {
+  string run_id = 1;
+  string branch_id = 2;
+}
+
+message CancelRunRequest {
+  string workspace_id = 1;
+  string run_id = 2;
+}
+message CancelRunResponse {}
+
+message AnswerPermissionRequest {
+  string workspace_id = 1;
+  string run_id = 2;
+  string request_id = 3;
+  string option = 4; // allow_once | allow_always | deny
+}
+message AnswerPermissionResponse {}
+
+service AuditService {
+  rpc List(ListAuditRequest) returns (ListAuditResponse);
+  rpc Export(ExportAuditRequest) returns (ExportAuditResponse);
+  rpc Verify(VerifyAuditRequest) returns (VerifyAuditResponse);
+}
+
+message ListAuditRequest {
+  string workspace_id = 1;
+  string action = 2;
+  string actor_id = 3;
+  string cursor = 4;
+  int32 limit = 5;
+}
+message ListAuditResponse {
+  repeated AuditEvent events = 1;
+  string next_cursor = 2;
+}
+
+message ExportAuditRequest {
+  string workspace_id = 1;
+  string format = 2; // csv | jsonl
+}
+message ExportAuditResponse {
+  bytes content = 1;
+  string filename = 2;
+}
+
+message VerifyAuditRequest {
+  string workspace_id = 1;
+}
+message VerifyAuditResponse {
+  bool valid = 1;
+  int64 checked_entries = 2;
+  string error_detail = 3;
+}
+
+service EventService {
+  rpc Subscribe(SubscribeRequest) returns (stream DaemonEvent);
+}
+
+message SubscribeRequest {
+  string workspace_id = 1;
+  int64 from_cursor = 2;
+}
+
+message DaemonEvent {
+  int64 cursor = 1;
+  bool resync_required = 2;
+  oneof payload {
+    UpsertEvent upsert = 3;
+    RemoveEvent remove = 4;
+    TransferProgressEvent transfer_progress = 5;
+    SyncStatusEvent sync_status = 6;
+    AgentRunEvent agent_run = 7;
+    PresenceEvent presence = 8;
+  }
+}
+
+message UpsertEvent {
+  string entity = 1;
+  string id = 2;
+  string client_id = 3;
+  oneof data {
+    SharedFolder folder = 10;
+    DriveFile file = 11;
+    Transfer transfer = 12;
+    Assignment assignment = 13;
+    Branch branch = 14;
+    Agent agent = 15;
+    Member member = 16;
+    DocMeta doc_meta = 17;
+    Notification notification = 18;
+    AuditEvent audit = 19;
+    ActivityEvent activity = 20;
+    AppSettings settings = 21;
+  }
+}
+
+message RemoveEvent {
+  string entity = 1;
+  string id = 2;
+}
+
+message TransferProgressEvent {
+  string transfer_id = 1;
+  double progress = 2;
+  int64 bytes_done = 3;
+  int64 bytes_total = 4;
+  int64 bytes_per_sec = 5;
+  int64 eta_seconds = 6;
+  string state = 7;
+  repeated TransferSourceShare sources = 8;
+}
+
+message SyncStatusEvent {
+  bool online = 1;
+  int64 pending_ops = 2;
+  bool relay_connected = 3;
+  int32 peers_connected = 4;
+}
+
+message AgentRunEvent {
+  string run_id = 1;
+  string assignment_id = 2;
+  string branch_id = 3;
+  string status = 4;
+  string message = 5;
+  string permission_request_id = 6;
+  string permission_prompt = 7;
+}
+
+message PresenceEvent {
+  string file_id = 1;
+  string actor_id = 2;
+  string actor_name = 3;
+  ActorType actor_type = 4;
+  string activity = 5;
+}

@@ -1,0 +1,404 @@
+syntax = "proto3";
+
+package agentdrop.v1;
+
+import "agentdrop/v1/common.proto";
+
+option go_package = "github.com/agentdrop/agentdrop/internal/gen/agentdrop/v1;agentdropv1";
+
+service SessionService {
+  rpc GetStatus(GetStatusRequest) returns (GetStatusResponse);
+  rpc StartSignIn(StartSignInRequest) returns (StartSignInResponse);
+  rpc PollSignIn(PollSignInRequest) returns (PollSignInResponse);
+  rpc SignOut(SignOutRequest) returns (SignOutResponse);
+  rpc Shutdown(ShutdownRequest) returns (ShutdownResponse);
+  rpc PowerEvent(PowerEventRequest) returns (PowerEventResponse);
+}
+
+message GetStatusRequest {}
+
+message GetStatusResponse {
+  bool signed_in = 1;
+  string user_id = 2;
+  string user_name = 3;
+  string user_email = 4;
+  string device_id = 5;
+  string daemon_version = 6;
+  int32 protocol = 7;
+  bool relay_online = 8;
+  int64 pending_ops = 9;
+  string active_workspace_id = 10;
+  string relay_url = 11;
+}
+
+message StartSignInRequest {
+  string relay_url = 1;
+}
+
+message StartSignInResponse {
+  string device_code = 1;
+  string user_code = 2;
+  string verification_url = 3;
+  int64 expires_in_sec = 4;
+  int64 interval_sec = 5;
+}
+
+message PollSignInRequest {
+  string device_code = 1;
+}
+
+message PollSignInResponse {
+  string status = 1; // pending | authorized | expired | denied
+  string user_id = 2;
+  string user_name = 3;
+  string user_email = 4;
+  string device_id = 5;
+}
+
+message SignOutRequest {}
+message SignOutResponse {}
+
+message ShutdownRequest {}
+message ShutdownResponse {}
+
+message PowerEventRequest {
+  string event = 1; // sleep | wake
+}
+message PowerEventResponse {}
+
+service WorkspaceService {
+  rpc ListWorkspaces(ListWorkspacesRequest) returns (ListWorkspacesResponse);
+  rpc CreateWorkspace(CreateWorkspaceRequest) returns (CreateWorkspaceResponse);
+  rpc SwitchWorkspace(SwitchWorkspaceRequest) returns (SwitchWorkspaceResponse);
+  rpc GetSnapshot(GetSnapshotRequest) returns (GetSnapshotResponse);
+  rpc GetStats(GetStatsRequest) returns (GetStatsResponse);
+}
+
+message ListWorkspacesRequest {}
+message ListWorkspacesResponse {
+  repeated Workspace workspaces = 1;
+  string active_workspace_id = 2;
+}
+
+message CreateWorkspaceRequest {
+  string name = 1;
+  string client_id = 2;
+}
+message CreateWorkspaceResponse {
+  Workspace workspace = 1;
+}
+
+message SwitchWorkspaceRequest {
+  string workspace_id = 1;
+}
+message SwitchWorkspaceResponse {
+  Workspace workspace = 1;
+}
+
+message GetSnapshotRequest {
+  string workspace_id = 1;
+}
+
+message GetSnapshotResponse {
+  int64 cursor = 1;
+  Workspace workspace = 2;
+  repeated SharedFolder folders = 3;
+  repeated DriveFile files = 4;
+  repeated Transfer transfers = 5;
+  repeated Assignment assignments = 6;
+  repeated Branch branches = 7;
+  repeated Agent agents = 8;
+  repeated Member members = 9;
+  repeated DocMeta docs = 10;
+  repeated Notification notifications = 11;
+  repeated ActivityEvent activity = 12;
+  AppSettings settings = 13;
+}
+
+message GetStatsRequest {
+  string workspace_id = 1;
+}
+
+message TransferChartPoint {
+  string time = 1;
+  double direct_p2p = 2;
+  double cloud_fallback = 3;
+}
+
+message HeatmapPoint {
+  string day = 1;
+  int32 count = 2;
+}
+
+message GetStatsResponse {
+  repeated TransferChartPoint transfer_chart = 1;
+  repeated HeatmapPoint heatmap = 2;
+  int64 local_bytes = 3;
+  int64 remote_bytes = 4;
+  int64 saved_dedup_bytes = 5;
+  int32 total_files = 6;
+  int32 total_versions = 7;
+}
+
+service MemberService {
+  rpc ListMembers(ListMembersRequest) returns (ListMembersResponse);
+  rpc Invite(InviteRequest) returns (InviteResponse);
+  rpc CreateInviteLink(CreateInviteLinkRequest) returns (CreateInviteLinkResponse);
+  rpc RevokeInvite(RevokeInviteRequest) returns (RevokeInviteResponse);
+  rpc AcceptInvite(AcceptInviteRequest) returns (AcceptInviteResponse);
+  rpc SetMemberRole(SetMemberRoleRequest) returns (SetMemberRoleResponse);
+  rpc RemoveMember(RemoveMemberRequest) returns (RemoveMemberResponse);
+  rpc ListDevices(ListDevicesRequest) returns (ListDevicesResponse);
+  rpc RevokeDevice(RevokeDeviceRequest) returns (RevokeDeviceResponse);
+}
+
+message ListMembersRequest {
+  string workspace_id = 1;
+}
+message ListMembersResponse {
+  repeated Member members = 1;
+}
+
+message InviteRequest {
+  string workspace_id = 1;
+  repeated string emails = 2;
+  FolderRole role = 3;
+  repeated string folder_ids = 4;
+}
+message InviteResponse {
+  int32 sent_count = 1;
+  repeated string invite_ids = 2;
+}
+
+message CreateInviteLinkRequest {
+  string workspace_id = 1;
+  FolderRole role = 2;
+  repeated string folder_ids = 3;
+  int32 max_uses = 4;
+  int32 expires_hours = 5;
+}
+message CreateInviteLinkResponse {
+  string invite_id = 1;
+  string code = 2;
+  string url = 3;
+  int64 expires_at_ms = 4;
+}
+
+message RevokeInviteRequest {
+  string workspace_id = 1;
+  string invite_id = 2;
+}
+message RevokeInviteResponse {}
+
+message AcceptInviteRequest {
+  string code = 1;
+}
+message AcceptInviteResponse {
+  string workspace_id = 1;
+  string workspace_name = 2;
+  string status = 3; // active | waiting_keys
+}
+
+message SetMemberRoleRequest {
+  string workspace_id = 1;
+  string user_id = 2;
+  string workspace_role = 3;
+}
+message SetMemberRoleResponse {}
+
+message RemoveMemberRequest {
+  string workspace_id = 1;
+  string user_id = 2;
+}
+message RemoveMemberResponse {}
+
+message ListDevicesRequest {
+  string workspace_id = 1;
+}
+message ListDevicesResponse {
+  repeated Device devices = 1;
+}
+
+message RevokeDeviceRequest {
+  string workspace_id = 1;
+  string device_id = 2;
+}
+message RevokeDeviceResponse {}
+
+service SettingsService {
+  rpc GetSettings(GetSettingsRequest) returns (GetSettingsResponse);
+  rpc UpdateDeviceSettings(UpdateDeviceSettingsRequest) returns (UpdateDeviceSettingsResponse);
+  rpc UpdateWorkspacePolicy(UpdateWorkspacePolicyRequest) returns (UpdateWorkspacePolicyResponse);
+  rpc SetStorageBackend(SetStorageBackendRequest) returns (SetStorageBackendResponse);
+  rpc TestStorageBackend(TestStorageBackendRequest) returns (TestStorageBackendResponse);
+  rpc GetInfrastructureConfig(GetInfrastructureConfigRequest) returns (GetInfrastructureConfigResponse);
+  rpc SaveInfrastructureConfig(SaveInfrastructureConfigRequest) returns (GetInfrastructureConfigResponse);
+  rpc TestServiceConnection(TestServiceConnectionRequest) returns (TestServiceConnectionResponse);
+}
+
+message GetSettingsRequest {
+  string workspace_id = 1;
+}
+message GetSettingsResponse {
+  AppSettings settings = 1;
+}
+
+message UpdateDeviceSettingsRequest {
+  optional bool launch_at_login = 1;
+  optional bool show_tray_hud = 2;
+  optional string mount_path = 3;
+  optional bool auto_mount = 4;
+  optional bool lan_first = 5;
+  optional bool predictive_prefetch = 6;
+  optional bool hide_superseded = 7;
+  optional bool notify_transfers = 8;
+  optional bool notify_assignments = 9;
+  optional bool notify_stale = 10;
+  optional string relay_url = 11;
+}
+message UpdateDeviceSettingsResponse {
+  AppSettings settings = 1;
+}
+
+message UpdateWorkspacePolicyRequest {
+  string workspace_id = 1;
+  optional bool secret_scanner = 2;
+  optional bool circuit_breaker = 3;
+  optional bool planfence_alerts = 4;
+  optional bool require_approval = 5;
+  optional string token_ttl = 6;
+}
+message UpdateWorkspacePolicyResponse {
+  AppSettings settings = 1;
+}
+
+message SetStorageBackendRequest {
+  string workspace_id = 1;
+  StorageTier tier = 2;
+  string bucket = 3;
+  string endpoint = 4;
+  string region = 5;
+  string access_key_id = 6;
+  string secret_access_key = 7;
+}
+message SetStorageBackendResponse {
+  AppSettings settings = 1;
+}
+
+message TestStorageBackendRequest {
+  string workspace_id = 1;
+  StorageTier tier = 2;
+  string bucket = 3;
+  string endpoint = 4;
+  string region = 5;
+  string access_key_id = 6;
+  string secret_access_key = 7;
+}
+message TestStorageBackendResponse {
+  bool ok = 1;
+  string message = 2;
+  int64 latency_ms = 3;
+}
+
+message GetInfrastructureConfigRequest {
+  string workspace_id = 1;
+}
+
+message GetInfrastructureConfigResponse {
+  bool onboarding_completed = 1;
+  string mode = 2; // local | remote
+  string auth_provider = 3; // local | clerk | oidc
+  string clerk_publishable_key = 4;
+  string clerk_jwks_url = 5;
+  bool has_clerk_secret_key = 6;
+  string oidc_issuer = 7;
+  string oidc_client_id = 8;
+  bool has_oidc_client_secret = 9;
+  string relay_url = 10;
+  bool has_database_url = 11;
+  string storage_provider = 12; // local | r2 | s3 | managed
+  string s3_endpoint = 13;
+  string s3_region = 14;
+  string s3_bucket = 15;
+  bool has_s3_credentials = 16;
+  string ai_provider = 17; // ollama | openai | voyage
+  string ollama_url = 18;
+  string embedding_model = 19;
+  bool has_ai_api_key = 20;
+  string secret_storage_backend = 21;
+}
+
+message SaveInfrastructureConfigRequest {
+  string workspace_id = 1;
+  optional bool onboarding_completed = 2;
+  optional string mode = 3;
+  optional string auth_provider = 4;
+  optional string clerk_publishable_key = 5;
+  optional string clerk_jwks_url = 6;
+  optional string clerk_secret_key = 7;
+  optional string oidc_issuer = 8;
+  optional string oidc_client_id = 9;
+  optional string oidc_client_secret = 10;
+  optional string relay_url = 11;
+  optional string database_url = 12;
+  optional string storage_provider = 13;
+  optional string s3_endpoint = 14;
+  optional string s3_region = 15;
+  optional string s3_bucket = 16;
+  optional string s3_access_key_id = 17;
+  optional string s3_secret_access_key = 18;
+  optional string ai_provider = 19;
+  optional string ollama_url = 20;
+  optional string embedding_model = 21;
+  optional string ai_api_key = 22;
+}
+
+message TestServiceConnectionRequest {
+  string workspace_id = 1;
+  string service = 2; // relay | clerk | oidc | database | storage | ai
+  string relay_url = 3;
+  string auth_provider = 4;
+  string clerk_jwks_url = 5;
+  string oidc_issuer = 6;
+  string database_url = 7;
+  string storage_provider = 8;
+  string s3_endpoint = 9;
+  string s3_region = 10;
+  string s3_bucket = 11;
+  string s3_access_key_id = 12;
+  string s3_secret_access_key = 13;
+  string ai_provider = 14;
+  string ollama_url = 15;
+  string ai_api_key = 16;
+}
+
+message TestServiceConnectionResponse {
+  bool ok = 1;
+  string message = 2;
+  string hint = 3;
+  int64 latency_ms = 4;
+}
+
+service NotificationService {
+  rpc List(ListNotificationsRequest) returns (ListNotificationsResponse);
+  rpc MarkRead(MarkNotificationReadRequest) returns (MarkNotificationReadResponse);
+  rpc MarkAllRead(MarkAllNotificationsReadRequest) returns (MarkAllNotificationsReadResponse);
+}
+
+message ListNotificationsRequest {
+  string workspace_id = 1;
+}
+message ListNotificationsResponse {
+  repeated Notification notifications = 1;
+}
+
+message MarkNotificationReadRequest {
+  string workspace_id = 1;
+  string notification_id = 2;
+}
+message MarkNotificationReadResponse {}
+
+message MarkAllNotificationsReadRequest {
+  string workspace_id = 1;
+}
+message MarkAllNotificationsReadResponse {}

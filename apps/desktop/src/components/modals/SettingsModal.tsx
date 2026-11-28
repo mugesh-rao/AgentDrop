@@ -20,7 +20,6 @@ import {
 } from '@hugeicons/core-free-icons'
 import type { IconSvgElement } from '@hugeicons/react'
 import type { ReactNode } from 'react'
-import { CURRENT_USER } from '../../data/mockData'
 import { cn } from '../../lib/cn'
 import { useWorkspaceStore } from '../../store/useWorkspaceStore'
 import type { SettingsSection, StorageTier } from '../../types/workspace'
@@ -315,18 +314,38 @@ function ExperimentalSection() {
 }
 
 function AccountSection() {
-  const { showToast } = useWorkspaceStore()
+  const { currentUser, showToast, setOnboardingOpen, closeSettings } = useWorkspaceStore()
   return (
     <>
       <Section title="Profile">
         <div className="flex items-center gap-4 rounded-[14px] bg-card p-5">
-          <Avatar name={CURRENT_USER.name} initials={CURRENT_USER.initials} size={52} />
+          <Avatar name={currentUser.name} initials={currentUser.initials} size={52} />
           <div className="flex-1">
-            <div className="text-[15px] font-semibold text-ink">{CURRENT_USER.name}</div>
-            <div className="text-[13px] text-muted">{CURRENT_USER.email}</div>
+            <div className="text-[15px] font-semibold text-ink">{currentUser.name}</div>
+            <div className="text-[13px] text-muted">{currentUser.email}</div>
           </div>
           <Button size="sm" variant="secondary" onClick={() => showToast('Profile editor opened')}>
             Edit
+          </Button>
+        </div>
+      </Section>
+      <Section title="Infrastructure, Auth & API Keys">
+        <div className="flex items-center justify-between gap-4 rounded-[14px] bg-card p-5">
+          <div>
+            <div className="text-[14px] font-semibold text-ink">Clerk, OIDC, Relay, Database, R2/S3 &amp; AI Keys</div>
+            <div className="mt-0.5 text-[12.5px] text-muted">
+              Credentials are stored in your OS keychain and tested directly from the desktop app.
+            </div>
+          </div>
+          <Button
+            size="sm"
+            variant="primary"
+            onClick={() => {
+              closeSettings()
+              setOnboardingOpen(true)
+            }}
+          >
+            Configure &amp; Test
           </Button>
         </div>
       </Section>

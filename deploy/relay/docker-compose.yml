@@ -1,0 +1,35 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: agentdrop
+      POSTGRES_PASSWORD: agentdrop_dev_password
+      POSTGRES_DB: agentdrop
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agentdrop"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  relay:
+    build:
+      context: ../..
+      dockerfile: deploy/relay/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      RELAY_LISTEN: ":8443"
+      RELAY_URL: "http://localhost:8443"
+      DATABASE_URL: "postgres://agentdrop:agentdrop_dev_password@postgres:5432/agentdrop?sslmode=disable"
+      AUTH: "clerk"
+    ports:
+      # Local only. The relay has no authentication yet: do not expose it to a network.
+      - "127.0.0.1:8443:8443"
+
+volumes:
+  pgdata:

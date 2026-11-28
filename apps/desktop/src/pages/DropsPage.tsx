@@ -34,7 +34,6 @@ import {
   Tabs,
   UsageBar,
 } from '../components/ui'
-import { TRANSFER_CHART_TODAY, TRANSFER_CHART_WEEK } from '../data/mockData'
 import { cn } from '../lib/cn'
 import { SOURCE_SWATCH } from '../lib/tokens'
 import { useWorkspaceStore } from '../store/useWorkspaceStore'
@@ -88,7 +87,9 @@ function DropRow({ t, selected, onSelect }: { t: TransferItem; selected: boolean
 
 function ThroughputCard() {
   const [range, setRange] = useState<'today' | 'week'>('today')
-  const data = range === 'today' ? TRANSFER_CHART_TODAY : TRANSFER_CHART_WEEK
+  const transferChartToday = useWorkspaceStore((s) => s.transferChartToday)
+  const transferChartWeek = useWorkspaceStore((s) => s.transferChartWeek)
+  const data = range === 'today' ? transferChartToday : transferChartWeek
   return (
     <Card className="mt-4">
       <CardHeader

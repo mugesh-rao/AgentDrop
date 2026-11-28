@@ -14,7 +14,6 @@ import {
 } from '@hugeicons/core-free-icons'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { CURRENT_USER } from '../../data/mockData'
 import { cn } from '../../lib/cn'
 import { useWorkspaceStore } from '../../store/useWorkspaceStore'
 import { Avatar, Badge, Button, Icon, IconButton, Kbd, MenuItem, Popover, StatusDot } from '../ui'
@@ -24,6 +23,7 @@ export function TopBar() {
   const [notifOpen, setNotifOpen] = useState(false)
   const [accountOpen, setAccountOpen] = useState(false)
   const {
+    currentUser,
     toggleSidebar,
     sidebarCollapsed,
     notifications,
@@ -136,15 +136,15 @@ export function TopBar() {
             onClick={() => setAccountOpen((v) => !v)}
             className="ml-1 rounded-full ring-2 ring-transparent transition hover:ring-pill-strong"
           >
-            <Avatar name={CURRENT_USER.name} initials={CURRENT_USER.initials} size={30} />
+            <Avatar name={currentUser.name} initials={currentUser.initials} size={30} />
           </button>
         }
       >
         <div className="flex items-center gap-3 px-4 py-3.5">
-          <Avatar name={CURRENT_USER.name} initials={CURRENT_USER.initials} size={38} />
+          <Avatar name={currentUser.name} initials={currentUser.initials} size={38} />
           <div className="min-w-0 flex-1">
-            <div className="text-[14px] font-semibold text-ink">{CURRENT_USER.name}</div>
-            <div className="truncate text-[12.5px] text-muted">{CURRENT_USER.email}</div>
+            <div className="text-[14px] font-semibold text-ink">{currentUser.name}</div>
+            <div className="truncate text-[12.5px] text-muted">{currentUser.email}</div>
           </div>
           <Badge tone="lav">Team</Badge>
         </div>
@@ -198,7 +198,14 @@ export function TopBar() {
           </MenuItem>
         </div>
         <div className="border-t border-line py-2">
-          <MenuItem icon={Logout01Icon} danger onClick={() => showToast('Signed out (demo)')}>
+          <MenuItem
+            icon={Logout01Icon}
+            danger
+            onClick={() => {
+              setAccountOpen(false)
+              showToast('Signed out')
+            }}
+          >
             Sign out
           </MenuItem>
         </div>

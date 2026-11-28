@@ -192,11 +192,12 @@ export function AssignmentsPage() {
   const [query, setQuery] = useState('')
   const [selectedId, setSelectedId] = useState<string | null>(params.get('a'))
 
+  const currentUserName = useWorkspaceStore((s) => s.currentUser.name)
   const visible = assignments.filter((a) => {
     if (query && !`${a.fileName} ${a.instructions}`.toLowerCase().includes(query.toLowerCase())) return false
-    if (scope === 'agents') return a.assignedToId.startsWith('ag-')
-    if (scope === 'people') return a.assignedToId.startsWith('tm-')
-    if (scope === 'mine') return a.assignedBy === 'Maya Chen'
+    if (scope === 'agents') return a.assignedToId.startsWith('ag-') || a.assignedToId.startsWith('agt_')
+    if (scope === 'people') return a.assignedToId.startsWith('tm-') || a.assignedToId.startsWith('usr_')
+    if (scope === 'mine') return a.assignedBy === currentUserName
     return true
   })
   const selected = assignments.find((a) => a.id === selectedId)

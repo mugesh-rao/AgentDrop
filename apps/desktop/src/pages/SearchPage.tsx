@@ -1,11 +1,13 @@
 import { BotIcon, File01Icon, Folder01Icon, Search01Icon, ZapIcon } from '@hugeicons/core-free-icons'
-import { useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Page } from '../components/layout/Page'
 import { AgentAvatar, Avatar, Badge, EmptyState, FileIcon, Icon, Segmented, Switch } from '../components/ui'
-import { SEARCH_INDEX } from '../data/mockData'
+import { getClients } from '../services/dataSource'
+import { mapSearchHit } from '../services/mappers'
 import { useWorkspaceStore } from '../store/useWorkspaceStore'
 import { FILE_STATUS_TONE } from '../lib/tokens'
+import type { SearchHit } from '../types/workspace'
 
 function Highlight({ text, term }: { text: string; term: string }) {
   if (!term) return <>{text}</>
@@ -29,18 +31,33 @@ export function SearchPage() {
   const [scope, setScope] = useState<'everything' | 'content' | 'files' | 'people'>('everything')
 
   const term = query.trim().toLowerCase()
-  const contentHits = useMemo(
-    () =>
-      SEARCH_INDEX.filter(
-        (h) => term && (h.snippet.toLowerCase().includes(term) || h.fileName.toLowerCase().includes(term)) && (!settings.hideSuperseded || h.status !== 'Superseded')
-      ),
-    [term, settings.hideSuperseded]
-  )
+  const [rawHits, setRawHits] = useState<SearchHit[]>([])
+
+  useEffect(() => {
+    const q = query.trim()
+    if (!q) return
+    const clients = getClients()
+    if (!clients) return
+    let cancelled = false
+    void clients.search
+      .search({ workspaceId: '', query: q, folderId: '', mode: 'hybrid', limit: 30 })
+      .then((res) => {
+        if (!cancelled) {
+          setRawHits(res.hits.map(mapSearchHit))
+        }
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [query])
+
+  const contentHits = term ? rawHits.filter((h) => !settings.hideSuperseded || h.status !== 'Superseded') : []
   const fileHits = files.filter((f) => term && f.name.toLowerCase().includes(term))
   const folderHits = folders.filter((f) => term && f.name.toLowerCase().includes(term))
   const agentHits = agents.filter((a) => term && `${a.name} ${a.handle} ${a.tool}`.toLowerCase().includes(term))
   const peopleHits = teammates.filter((t) => term && `${t.name} ${t.role}`.toLowerCase().includes(term))
-  const hiddenSuperseded = SEARCH_INDEX.filter((h) => term && h.snippet.toLowerCase().includes(term) && h.status === 'Superseded').length
+  const hiddenSuperseded = term ? rawHits.filter((h) => h.status === 'Superseded').length : 0
 
   const total = contentHits.length + fileHits.length + folderHits.length + agentHits.length + peopleHits.length
 

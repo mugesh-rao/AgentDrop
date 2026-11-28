@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "AgentDrop",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "identifier": "co.agentdrop.desktop",
   "build": {
     "beforeDevCommand": "pnpm dev",
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "AgentDrop — Studio North",
+        "title": "AgentDrop",
         "width": 1440,
         "height": 900,
         "minWidth": 1200,
@@ -22,18 +22,35 @@
       }
     ],
     "security": {
-      "csp": null
+      "csp": "default-src 'self'; connect-src 'self' http://127.0.0.1:* ws://127.0.0.1:* ipc: http://ipc.localhost; img-src 'self' data: blob: http://127.0.0.1:*; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com"
     }
   },
   "bundle": {
     "active": true,
     "targets": "all",
+    "publisher": "AgentDrop",
+    "copyright": "Copyright © 2026 AgentDrop",
+    "category": "Productivity",
+    "shortDescription": "Live shared drive for remote teams and AI agents",
+    "longDescription": "AgentDrop is a local-first, end-to-end encrypted shared drive for remote teams, collaborative Docs, CoW branches, MCP tools, and ACP coding agents.",
+    "externalBin": ["binaries/agentdropd"],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "windows": {
+      "webviewInstallMode": {
+        "type": "embedBootstrapper"
+      },
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    },
+    "macOS": {
+      "minimumSystemVersion": "12.0"
+    }
   }
 }

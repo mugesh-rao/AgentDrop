@@ -1,0 +1,349 @@
+syntax = "proto3";
+
+package agentdrop.v1;
+
+option go_package = "github.com/agentdrop/agentdrop/internal/gen/agentdrop/v1;agentdropv1";
+
+enum FileKind {
+  FILE_KIND_UNSPECIFIED = 0;
+  FILE_KIND_FOLDER = 1;
+  FILE_KIND_MARKDOWN = 2;
+  FILE_KIND_DECK = 3;
+  FILE_KIND_VIDEO = 4;
+  FILE_KIND_CSV = 5;
+  FILE_KIND_PDF = 6;
+  FILE_KIND_CODE = 7;
+  FILE_KIND_OTHER = 8;
+}
+
+enum FileStatus {
+  FILE_STATUS_UNSPECIFIED = 0;
+  FILE_STATUS_CURRENT = 1;
+  FILE_STATUS_ON_DEMAND = 2;
+  FILE_STATUS_NEEDS_REVIEW = 3;
+  FILE_STATUS_SUPERSEDED = 4;
+  FILE_STATUS_CONFLICT = 5;
+}
+
+enum ActorType {
+  ACTOR_TYPE_UNSPECIFIED = 0;
+  ACTOR_TYPE_HUMAN = 1;
+  ACTOR_TYPE_AGENT = 2;
+}
+
+enum FolderRole {
+  FOLDER_ROLE_UNSPECIFIED = 0;
+  FOLDER_ROLE_OWNER = 1;
+  FOLDER_ROLE_CAN_EDIT = 2;
+  FOLDER_ROLE_SCOPED_ACCESS = 3;
+  FOLDER_ROLE_READ_ONLY = 4;
+}
+
+enum FolderStorage {
+  FOLDER_STORAGE_UNSPECIFIED = 0;
+  FOLDER_STORAGE_ON_DEMAND = 1;
+  FOLDER_STORAGE_OFFLINE = 2;
+}
+
+enum TransferDirection {
+  TRANSFER_DIRECTION_UNSPECIFIED = 0;
+  TRANSFER_DIRECTION_INCOMING = 1;
+  TRANSFER_DIRECTION_OUTGOING = 2;
+}
+
+enum TransferSourceKind {
+  TRANSFER_SOURCE_KIND_UNSPECIFIED = 0;
+  TRANSFER_SOURCE_KIND_LAN_PEER = 1;
+  TRANSFER_SOURCE_KIND_WAN_PEER = 2;
+  TRANSFER_SOURCE_KIND_S3_R2 = 3;
+  TRANSFER_SOURCE_KIND_RELAY = 4;
+}
+
+enum AssignmentStatus {
+  ASSIGNMENT_STATUS_UNSPECIFIED = 0;
+  ASSIGNMENT_STATUS_IN_PROGRESS = 1;
+  ASSIGNMENT_STATUS_NEEDS_REVIEW = 2;
+  ASSIGNMENT_STATUS_APPROVED = 3;
+  ASSIGNMENT_STATUS_REDO = 4;
+}
+
+enum BranchStatus {
+  BRANCH_STATUS_UNSPECIFIED = 0;
+  BRANCH_STATUS_RUNNING = 1;
+  BRANCH_STATUS_READY = 2;
+  BRANCH_STATUS_CONFLICT = 3;
+  BRANCH_STATUS_MERGED = 4;
+  BRANCH_STATUS_DISCARDED = 5;
+}
+
+enum StorageTier {
+  STORAGE_TIER_UNSPECIFIED = 0;
+  STORAGE_TIER_LOCAL = 1;
+  STORAGE_TIER_BYO = 2;
+  STORAGE_TIER_MANAGED = 3;
+}
+
+message ErrorDetail {
+  string code = 1;
+  string message = 2;
+  string hint = 3;
+}
+
+message Workspace {
+  string id = 1;
+  string name = 2;
+  string owner_id = 3;
+  int64 created_at_ms = 4;
+  string plan = 5;
+}
+
+message Member {
+  string user_id = 1;
+  string name = 2;
+  string email = 3;
+  string initials = 4;
+  string workspace_role = 5;
+  string status = 6;
+  bool online = 7;
+  int64 joined_at_ms = 8;
+}
+
+message Device {
+  string device_id = 1;
+  string user_id = 2;
+  string agent_id = 3;
+  string name = 4;
+  string platform = 5;
+  int64 revoked_at_ms = 6;
+  int64 last_seen_ms = 7;
+  bool is_current = 8;
+}
+
+message FolderAccessEntry {
+  string id = 1;
+  string name = 2;
+  ActorType type = 3;
+  string initials = 4;
+  FolderRole role = 5;
+  string path_prefix = 6;
+}
+
+message SharedFolder {
+  string id = 1;
+  string name = 2;
+  string owner = 3;
+  FolderStorage storage = 4;
+  bool encrypted = 5;
+  string description = 6;
+  repeated FolderAccessEntry access = 7;
+  int32 key_epoch = 8;
+}
+
+message SourceDependency {
+  string id = 1;
+  string name = 2;
+  string status = 3;
+}
+
+message FileVersion {
+  string id = 1;
+  string version = 2;
+  int64 created_at_ms = 3;
+  string author = 4;
+  ActorType author_type = 5;
+  string note = 6;
+  int64 size_bytes = 7;
+  bytes content_hash = 8;
+  string branch_id = 9;
+}
+
+message DriveFile {
+  string id = 1;
+  string folder_id = 2;
+  string name = 3;
+  string path = 4;
+  FileKind kind = 5;
+  string owner = 6;
+  FileStatus status = 7;
+  int64 size_bytes = 8;
+  int64 updated_at_ms = 9;
+  string assigned_to_id = 10;
+  repeated SourceDependency source_dependencies = 11;
+  string source_changed_warning = 12;
+  repeated FileVersion versions = 13;
+  bool pinned = 14;
+  int64 deleted_at_ms = 15;
+}
+
+message TransferSourceShare {
+  TransferSourceKind source = 1;
+  string label = 2;
+  int32 share = 3;
+  int64 bytes = 4;
+}
+
+message Transfer {
+  string id = 1;
+  string version_id = 2;
+  string file_name = 3;
+  string folder_path = 4;
+  FileKind kind = 5;
+  string from = 6;
+  TransferDirection direction = 7;
+  bool direct_p2p = 8;
+  double progress = 9;
+  int64 bytes_per_sec = 10;
+  int64 bytes_total = 11;
+  int64 bytes_done = 12;
+  int64 eta_seconds = 13;
+  bool paused = 14;
+  string state = 15;
+  int64 completed_at_ms = 16;
+  int32 chunks = 17;
+  repeated TransferSourceShare sources = 18;
+}
+
+message Assignment {
+  string id = 1;
+  string target_type = 2;
+  string target_id = 3;
+  string file_name = 4;
+  string folder_id = 5;
+  string folder_path = 6;
+  FileKind kind = 7;
+  string assigned_by = 8;
+  string assigned_to_id = 9;
+  AssignmentStatus status = 10;
+  string instructions = 11;
+  string source_changed_warning = 12;
+  int64 updated_at_ms = 13;
+  int64 due_at_ms = 14;
+  string run_id = 15;
+  string branch_id = 16;
+}
+
+message AgentScope {
+  string path = 1;
+  string permission = 2;
+}
+
+message Agent {
+  string id = 1;
+  string name = 2;
+  string handle = 3;
+  string tool = 4;
+  string connection = 5;
+  string protocol = 6;
+  string status = 7;
+  string current_assignment = 8;
+  string tokens_saved = 9;
+  int64 last_seen_ms = 10;
+  repeated AgentScope folder_access = 11;
+}
+
+message BranchChange {
+  string path = 1;
+  string change = 2;
+  int32 additions = 3;
+  int32 deletions = 4;
+}
+
+message DiffLine {
+  string type = 1;
+  string text = 2;
+}
+
+message Branch {
+  string id = 1;
+  string name = 2;
+  string agent_id = 3;
+  string task = 4;
+  BranchStatus status = 5;
+  int64 created_at_ms = 6;
+  string folder_id = 7;
+  string base_folder = 8;
+  repeated BranchChange changes = 9;
+  string preview_path = 10;
+  repeated DiffLine preview_lines = 11;
+  string stale_warning = 12;
+  string conflict_with = 13;
+  double written_mb = 14;
+}
+
+message DocMeta {
+  string id = 1;
+  string folder_id = 2;
+  string title = 3;
+  string md_path = 4;
+  string created_by = 5;
+  int64 updated_at_ms = 6;
+  int64 deleted_at_ms = 7;
+}
+
+message AuditEvent {
+  string id = 1;
+  int64 timestamp_ms = 2;
+  string actor_name = 3;
+  ActorType actor_type = 4;
+  string action = 5;
+  string path = 6;
+  string version_hash = 7;
+  string detail = 8;
+}
+
+message ActivityEvent {
+  string id = 1;
+  string actor_name = 2;
+  ActorType actor_type = 3;
+  string action = 4;
+  string target = 5;
+  int64 timestamp_ms = 6;
+  int64 size_bytes = 7;
+}
+
+message Notification {
+  string id = 1;
+  string kind = 2;
+  string title = 3;
+  string body = 4;
+  string link = 5;
+  string tone = 6;
+  int64 created_at_ms = 7;
+  bool unread = 8;
+}
+
+message SearchHit {
+  string id = 1;
+  string file_id = 2;
+  string file_name = 3;
+  string path = 4;
+  FileKind kind = 5;
+  int32 line = 6;
+  string snippet = 7;
+  string match = 8;
+  FileStatus status = 9;
+  string heading = 10;
+  double score = 11;
+}
+
+message AppSettings {
+  bool launch_at_login = 1;
+  bool show_tray_hud = 2;
+  string mount_path = 3;
+  bool auto_mount = 4;
+  StorageTier storage_tier = 5;
+  string bucket = 6;
+  bool secret_scanner = 7;
+  bool circuit_breaker = 8;
+  bool planfence_alerts = 9;
+  bool predictive_prefetch = 10;
+  bool hide_superseded = 11;
+  bool require_approval = 12;
+  string mcp_endpoint = 13;
+  string token_ttl = 14;
+  bool notify_transfers = 15;
+  bool notify_assignments = 16;
+  bool notify_stale = 17;
+  bool lan_first = 18;
+  string relay_url = 19;
+}

@@ -1,6 +1,7 @@
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AppShell } from './components/layout/AppShell'
 import { AssignFileModal, ConnectAgentModal, DropFilesModal, InviteTeamModal } from './components/modals/AppModals'
+import { OnboardingWizard } from './components/modals/OnboardingWizard'
 import { SettingsModal } from './components/modals/SettingsModal'
 import { Toaster } from './components/ui'
 import { AgentsPage } from './pages/AgentsPage'
@@ -24,6 +25,8 @@ function SettingsRedirect() {
 export function App() {
   const dropOpen = useWorkspaceStore((s) => s.dropModal.open)
   const dropFolder = useWorkspaceStore((s) => s.dropModal.folderId)
+  const onboardingOpen = useWorkspaceStore((s) => s.onboardingOpen)
+  const setOnboardingOpen = useWorkspaceStore((s) => s.setOnboardingOpen)
   return (
     <HashRouter>
       <AppShell>
@@ -50,6 +53,7 @@ export function App() {
       <InviteTeamModal />
       <ConnectAgentModal />
       <SettingsModal />
+      <OnboardingWizard open={onboardingOpen} onClose={() => setOnboardingOpen(false)} />
       <Toaster />
     </HashRouter>
   )

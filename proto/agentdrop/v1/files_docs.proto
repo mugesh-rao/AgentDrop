@@ -1,0 +1,363 @@
+syntax = "proto3";
+
+package agentdrop.v1;
+
+import "agentdrop/v1/common.proto";
+
+option go_package = "github.com/agentdrop/agentdrop/internal/gen/agentdrop/v1;agentdropv1";
+
+service FolderService {
+  rpc CreateFolder(CreateFolderRequest) returns (CreateFolderResponse);
+  rpc RenameFolder(RenameFolderRequest) returns (RenameFolderResponse);
+  rpc SetFolderRole(SetFolderRoleRequest) returns (SetFolderRoleResponse);
+  rpc SetFolderStorage(SetFolderStorageRequest) returns (SetFolderStorageResponse);
+  rpc DeleteFolder(DeleteFolderRequest) returns (DeleteFolderResponse);
+}
+
+message CreateFolderRequest {
+  string workspace_id = 1;
+  string name = 2;
+  string description = 3;
+  FolderStorage storage = 4;
+  string client_id = 5;
+}
+message CreateFolderResponse {
+  SharedFolder folder = 1;
+}
+
+message RenameFolderRequest {
+  string workspace_id = 1;
+  string folder_id = 2;
+  string name = 3;
+}
+message RenameFolderResponse {
+  SharedFolder folder = 1;
+}
+
+message SetFolderRoleRequest {
+  string workspace_id = 1;
+  string folder_id = 2;
+  string actor_id = 3;
+  ActorType actor_type = 4;
+  FolderRole role = 5;
+  string path_prefix = 6;
+}
+message SetFolderRoleResponse {
+  SharedFolder folder = 1;
+}
+
+message SetFolderStorageRequest {
+  string workspace_id = 1;
+  string folder_id = 2;
+  FolderStorage storage = 3;
+}
+message SetFolderStorageResponse {
+  SharedFolder folder = 1;
+}
+
+message DeleteFolderRequest {
+  string workspace_id = 1;
+  string folder_id = 2;
+}
+message DeleteFolderResponse {}
+
+service FileService {
+  rpc ListFiles(ListFilesRequest) returns (ListFilesResponse);
+  rpc GetFile(GetFileRequest) returns (GetFileResponse);
+  rpc ImportPaths(ImportPathsRequest) returns (ImportPathsResponse);
+  rpc Upload(stream UploadChunkRequest) returns (UploadResponse);
+  rpc Open(OpenFileRequest) returns (OpenFileResponse);
+  rpc ListVersions(ListVersionsRequest) returns (ListVersionsResponse);
+  rpc RestoreVersion(RestoreVersionRequest) returns (RestoreVersionResponse);
+  rpc MarkCurrent(MarkCurrentRequest) returns (MarkCurrentResponse);
+  rpc Rename(RenameFileRequest) returns (RenameFileResponse);
+  rpc Move(MoveFileRequest) returns (MoveFileResponse);
+  rpc Delete(DeleteFileRequest) returns (DeleteFileResponse);
+  rpc ListTrash(ListTrashRequest) returns (ListTrashResponse);
+  rpc Restore(RestoreFileRequest) returns (RestoreFileResponse);
+  rpc Compare(CompareVersionsRequest) returns (CompareVersionsResponse);
+  rpc GetDependencies(GetDependenciesRequest) returns (GetDependenciesResponse);
+}
+
+message ListFilesRequest {
+  string workspace_id = 1;
+  string folder_id = 2;
+  string cursor = 3;
+  int32 limit = 4;
+}
+message ListFilesResponse {
+  repeated DriveFile files = 1;
+  string next_cursor = 2;
+}
+
+message GetFileRequest {
+  string workspace_id = 1;
+  string file_id = 2;
+}
+message GetFileResponse {
+  DriveFile file = 1;
+}
+
+message ImportPathsRequest {
+  string workspace_id = 1;
+  string folder_id = 2;
+  repeated string paths = 3;
+  string note = 4;
+  string assign_to_id = 5;
+  string assign_note = 6;
+  string client_id = 7;
+}
+message ImportPathsResponse {
+  repeated DriveFile files = 1;
+}
+
+message UploadChunkRequest {
+  string workspace_id = 1;
+  string folder_id = 2;
+  string path = 3;
+  bytes data = 4;
+  bool eof = 5;
+  string note = 6;
+  string client_id = 7;
+}
+message UploadResponse {
+  DriveFile file = 1;
+}
+
+message OpenFileRequest {
+  string workspace_id = 1;
+  string file_id = 2;
+}
+message OpenFileResponse {
+  string local_path = 1;
+}
+
+message ListVersionsRequest {
+  string workspace_id = 1;
+  string file_id = 2;
+}
+message ListVersionsResponse {
+  repeated FileVersion versions = 1;
+}
+
+message RestoreVersionRequest {
+  string workspace_id = 1;
+  string file_id = 2;
+  string version_id = 3;
+}
+message RestoreVersionResponse {
+  DriveFile file = 1;
+}
+
+message MarkCurrentRequest {
+  string workspace_id = 1;
+  string file_id = 2;
+}
+message MarkCurrentResponse {
+  DriveFile file = 1;
+}
+
+message RenameFileRequest {
+  string workspace_id = 1;
+  string file_id = 2;
+  string name = 3;
+}
+message RenameFileResponse {
+  DriveFile file = 1;
+}
+
+message MoveFileRequest {
+  string workspace_id = 1;
+  string file_id = 2;
+  string target_folder_id = 3;
+  string target_path = 4;
+}
+message MoveFileResponse {
+  DriveFile file = 1;
+}
+
+message DeleteFileRequest {
+  string workspace_id = 1;
+  string file_id = 2;
+}
+message DeleteFileResponse {}
+
+message ListTrashRequest {
+  string workspace_id = 1;
+}
+message ListTrashResponse {
+  repeated DriveFile files = 1;
+}
+
+message RestoreFileRequest {
+  string workspace_id = 1;
+  string file_id = 2;
+}
+message RestoreFileResponse {
+  DriveFile file = 1;
+}
+
+message CompareVersionsRequest {
+  string workspace_id = 1;
+  string file_id = 2;
+  string version_a_id = 3;
+  string version_b_id = 4;
+}
+message CompareVersionsResponse {
+  string kind = 1; // text | csv | binary
+  repeated DiffLine lines = 2;
+  string summary = 3;
+}
+
+message GetDependenciesRequest {
+  string workspace_id = 1;
+  string file_id = 2;
+}
+message GetDependenciesResponse {
+  repeated SourceDependency dependencies = 1;
+}
+
+service TransferService {
+  rpc ListTransfers(ListTransfersRequest) returns (ListTransfersResponse);
+  rpc Pause(PauseTransferRequest) returns (PauseTransferResponse);
+  rpc Resume(ResumeTransferRequest) returns (ResumeTransferResponse);
+  rpc Cancel(CancelTransferRequest) returns (CancelTransferResponse);
+  rpc PauseAll(PauseAllTransfersRequest) returns (PauseAllTransfersResponse);
+  rpc ResumeAll(ResumeAllTransfersRequest) returns (ResumeAllTransfersResponse);
+}
+
+message ListTransfersRequest {
+  string workspace_id = 1;
+}
+message ListTransfersResponse {
+  repeated Transfer transfers = 1;
+}
+
+message PauseTransferRequest {
+  string workspace_id = 1;
+  string transfer_id = 2;
+}
+message PauseTransferResponse {}
+
+message ResumeTransferRequest {
+  string workspace_id = 1;
+  string transfer_id = 2;
+}
+message ResumeTransferResponse {}
+
+message CancelTransferRequest {
+  string workspace_id = 1;
+  string transfer_id = 2;
+}
+message CancelTransferResponse {}
+
+message PauseAllTransfersRequest {
+  string workspace_id = 1;
+}
+message PauseAllTransfersResponse {}
+
+message ResumeAllTransfersRequest {
+  string workspace_id = 1;
+}
+message ResumeAllTransfersResponse {}
+
+service DocService {
+  rpc ListDocs(ListDocsRequest) returns (ListDocsResponse);
+  rpc CreateDoc(CreateDocRequest) returns (CreateDocResponse);
+  rpc ImportMarkdown(ImportMarkdownRequest) returns (ImportMarkdownResponse);
+  rpc ExportMarkdown(ExportMarkdownRequest) returns (ExportMarkdownResponse);
+  rpc Rename(RenameDocRequest) returns (RenameDocResponse);
+  rpc Delete(DeleteDocRequest) returns (DeleteDocResponse);
+  rpc ListHistory(ListDocHistoryRequest) returns (ListDocHistoryResponse);
+  rpc RestoreSnapshot(RestoreDocSnapshotRequest) returns (RestoreDocSnapshotResponse);
+}
+
+message ListDocsRequest {
+  string workspace_id = 1;
+  string folder_id = 2;
+}
+message ListDocsResponse {
+  repeated DocMeta docs = 1;
+}
+
+message CreateDocRequest {
+  string workspace_id = 1;
+  string folder_id = 2;
+  string title = 3;
+  string markdown = 4;
+  string client_id = 5;
+}
+message CreateDocResponse {
+  DocMeta doc = 1;
+}
+
+message ImportMarkdownRequest {
+  string workspace_id = 1;
+  string doc_id = 2;
+  string markdown = 3;
+  string mode = 4; // append | new
+}
+message ImportMarkdownResponse {
+  DocMeta doc = 1;
+}
+
+message ExportMarkdownRequest {
+  string workspace_id = 1;
+  string doc_id = 2;
+}
+message ExportMarkdownResponse {
+  string markdown = 1;
+}
+
+message RenameDocRequest {
+  string workspace_id = 1;
+  string doc_id = 2;
+  string title = 3;
+}
+message RenameDocResponse {
+  DocMeta doc = 1;
+}
+
+message DeleteDocRequest {
+  string workspace_id = 1;
+  string doc_id = 2;
+}
+message DeleteDocResponse {}
+
+message DocSnapshotInfo {
+  int32 version = 1;
+  string label = 2;
+  int64 created_at_ms = 3;
+}
+
+message ListDocHistoryRequest {
+  string workspace_id = 1;
+  string doc_id = 2;
+}
+message ListDocHistoryResponse {
+  repeated DocSnapshotInfo snapshots = 1;
+}
+
+message RestoreDocSnapshotRequest {
+  string workspace_id = 1;
+  string doc_id = 2;
+  int32 version = 3;
+}
+message RestoreDocSnapshotResponse {
+  DocMeta doc = 1;
+}
+
+service SearchService {
+  rpc Search(SearchRequest) returns (SearchResponse);
+}
+
+message SearchRequest {
+  string workspace_id = 1;
+  string query = 2;
+  string folder_id = 3;
+  string mode = 4; // keyword | semantic | hybrid
+  int32 limit = 5;
+}
+message SearchResponse {
+  repeated SearchHit hits = 1;
+}

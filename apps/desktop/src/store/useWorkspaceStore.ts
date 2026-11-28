@@ -1,18 +1,6 @@
 import { create } from 'zustand'
-import {
-  DEFAULT_SETTINGS,
-  INITIAL_ACTIVITY,
-  INITIAL_AGENTS,
-  INITIAL_ASSIGNMENTS,
-  INITIAL_AUDIT,
-  INITIAL_BRANCHES,
-  INITIAL_FILES,
-  INITIAL_FOLDERS,
-  INITIAL_NOTIFICATIONS,
-  INITIAL_TEAMMATES,
-  INITIAL_TRANSFERS,
-  WORKSPACES,
-} from '../data/mockData'
+import { ActorType, AssignmentStatus as ProtoAssignmentStatus, FolderRole as ProtoFolderRole } from '../gen/agentdrop/v1/common_pb'
+import { getClients } from '../services/dataSource'
 import type {
   ActivityEvent,
   AgentItem,
@@ -28,8 +16,48 @@ import type {
   SettingsSection,
   SharedFolder,
   TeammateItem,
+  TransferChartPoint,
   TransferItem,
 } from '../types/workspace'
+
+export interface CurrentUser {
+  id: string
+  name: string
+  initials: string
+  role: string
+  email: string
+}
+
+const DEFAULT_USER: CurrentUser = {
+  id: 'usr_local',
+  name: 'Local Owner',
+  initials: 'LO',
+  role: 'Owner',
+  email: 'owner@agentdrop.local',
+}
+
+const DEFAULT_SETTINGS: AppSettings = {
+  launchAtLogin: false,
+  showTrayHud: true,
+  mountPath: '~/AgentDrop',
+  autoMount: true,
+  storageTier: 'local',
+  bucket: '',
+  secretScanner: true,
+  circuitBreaker: true,
+  planfenceAlerts: true,
+  predictivePrefetch: false,
+  hideSuperseded: false,
+  requireApproval: true,
+  mcpEndpoint: 'http://127.0.0.1:3939/mcp',
+  tokenTtl: '8h',
+  notifyTransfers: true,
+  notifyAssignments: true,
+  notifyStale: true,
+  lanFirst: true,
+}
+
+const EMPTY_HEATMAP: number[][] = Array.from({ length: 16 }, () => Array.from({ length: 7 }, () => 0))
 
 interface AssignModalState {
   open: boolean
@@ -46,6 +74,7 @@ interface Toast {
 }
 
 interface WorkspaceStore {
+  currentUser: CurrentUser
   workspace: string
   workspaces: string[]
   driveMounted: boolean
@@ -62,6 +91,9 @@ interface WorkspaceStore {
   audit: AuditEvent[]
   notifications: NotificationItem[]
   settings: AppSettings
+  syncHeatmap: number[][]
+  transferChartToday: TransferChartPoint[]
+  transferChartWeek: TransferChartPoint[]
 
   // UI state
   sidebarCollapsed: boolean
@@ -71,6 +103,7 @@ interface WorkspaceStore {
   settingsModal: { open: boolean; section: SettingsSection }
   inviteOpen: boolean
   connectAgentOpen: boolean
+  onboardingOpen: boolean
   toast: Toast | null
 
   setWorkspace: (name: string) => void
@@ -88,6 +121,7 @@ interface WorkspaceStore {
   setInviteOpen: (open: boolean) => void
   inviteTeammates: (emails: string[], role: string) => void
   setConnectAgentOpen: (open: boolean) => void
+  setOnboardingOpen: (open: boolean) => void
   connectAgent: (name: string, tool: AgentItem['tool'], connection: 'Local' | 'Cloud', folderPath: string, permission: AgentItem['folderAccess'][number]['permission']) => void
   disconnectAgent: (id: string) => void
 
@@ -130,22 +164,26 @@ function kindFromName(fileName: string): FileKind {
 let toastSeq = 0
 
 export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
-  workspace: WORKSPACES[0],
-  workspaces: WORKSPACES,
+  currentUser: DEFAULT_USER,
+  workspace: 'Studio North',
+  workspaces: ['Studio North'],
   driveMounted: true,
   encrypted: true,
 
-  folders: INITIAL_FOLDERS,
-  files: INITIAL_FILES,
-  transfers: INITIAL_TRANSFERS,
-  assignments: INITIAL_ASSIGNMENTS,
-  agents: INITIAL_AGENTS,
-  teammates: INITIAL_TEAMMATES,
-  activity: INITIAL_ACTIVITY,
-  branches: INITIAL_BRANCHES,
-  audit: INITIAL_AUDIT,
-  notifications: INITIAL_NOTIFICATIONS,
+  folders: [],
+  files: [],
+  transfers: [],
+  assignments: [],
+  agents: [],
+  teammates: [],
+  activity: [],
+  branches: [],
+  audit: [],
+  notifications: [],
   settings: DEFAULT_SETTINGS,
+  syncHeatmap: EMPTY_HEATMAP,
+  transferChartToday: [],
+  transferChartWeek: [],
 
   sidebarCollapsed: false,
   promoDismissed: false,
@@ -154,6 +192,7 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
   settingsModal: { open: false, section: 'general' },
   inviteOpen: false,
   connectAgentOpen: false,
+  onboardingOpen: false,
   toast: null,
 
   setWorkspace: (workspace) => {
@@ -163,6 +202,12 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
   toggleDriveMounted: () => {
     const next = !get().driveMounted
     set({ driveMounted: next })
+    const clients = getClients()
+    if (clients) {
+      void clients.settings.updateDeviceSettings({ autoMount: next }).catch(() => {
+        set({ driveMounted: !next })
+      })
+    }
     get().showToast(next ? 'Drive mounted at ~/AgentDrop' : 'Drive unmounted')
   },
   toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
@@ -173,7 +218,44 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
   openSettings: (section = 'general') => set({ settingsModal: { open: true, section } }),
   closeSettings: () => set((s) => ({ settingsModal: { ...s.settingsModal, open: false } })),
   setSettingsSection: (section) => set((s) => ({ settingsModal: { ...s.settingsModal, section } })),
-  updateSettings: (patch) => set((s) => ({ settings: { ...s.settings, ...patch } })),
+  updateSettings: (patch) => {
+    set((s) => ({ settings: { ...s.settings, ...patch } }))
+    const clients = getClients()
+    if (clients) {
+      void clients.settings
+        .updateDeviceSettings({
+          launchAtLogin: patch.launchAtLogin,
+          showTrayHud: patch.showTrayHud,
+          mountPath: patch.mountPath,
+          autoMount: patch.autoMount,
+          lanFirst: patch.lanFirst,
+          predictivePrefetch: patch.predictivePrefetch,
+          hideSuperseded: patch.hideSuperseded,
+          notifyTransfers: patch.notifyTransfers,
+          notifyAssignments: patch.notifyAssignments,
+          notifyStale: patch.notifyStale,
+        })
+        .catch(() => {})
+      if (
+        patch.secretScanner !== undefined ||
+        patch.circuitBreaker !== undefined ||
+        patch.planfenceAlerts !== undefined ||
+        patch.requireApproval !== undefined ||
+        patch.tokenTtl !== undefined
+      ) {
+        void clients.settings
+          .updateWorkspacePolicy({
+            workspaceId: '',
+            secretScanner: patch.secretScanner,
+            circuitBreaker: patch.circuitBreaker,
+            planfenceAlerts: patch.planfenceAlerts,
+            requireApproval: patch.requireApproval,
+            tokenTtl: patch.tokenTtl,
+          })
+          .catch(() => {})
+      }
+    }
+  },
 
   setInviteOpen: (inviteOpen) => set({ inviteOpen }),
   inviteTeammates: (emails, role) => {
@@ -188,9 +270,21 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
       return { id: `tm-${Date.now()}-${i}`, name, initials, role, email, online: false }
     })
     set((s) => ({ teammates: [...s.teammates, ...added], inviteOpen: false }))
+    const clients = getClients()
+    if (clients) {
+      void clients.member
+        .invite({
+          workspaceId: '',
+          emails,
+          role: role === 'Owner' ? ProtoFolderRole.OWNER : role === 'Read only' ? ProtoFolderRole.READ_ONLY : ProtoFolderRole.CAN_EDIT,
+          folderIds: [],
+        })
+        .catch((err) => get().showToast(err instanceof Error ? err.message : 'Invite failed'))
+    }
     get().showToast(`Invite sent to ${emails.length} ${emails.length === 1 ? 'person' : 'people'}`)
   },
   setConnectAgentOpen: (connectAgentOpen) => set({ connectAgentOpen }),
+  setOnboardingOpen: (onboardingOpen) => set({ onboardingOpen }),
   connectAgent: (name, tool, connection, folderPath, permission) => {
     const handle = '@' + name.toLowerCase().trim().replace(/\s+/g, '-')
     set((s) => ({
@@ -210,30 +304,71 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
       ],
       connectAgentOpen: false,
     }))
+    const clients = getClients()
+    if (clients) {
+      void clients.agent
+        .connectAgent({
+          workspaceId: '',
+          name,
+          tool,
+          connection,
+          scopes: [{ path: folderPath, permission }],
+          tokenTtl: get().settings.tokenTtl,
+          clientId: '',
+        })
+        .catch((err) => get().showToast(err instanceof Error ? err.message : 'Connect agent failed'))
+    }
     get().showToast(`${name} connected. Agents are free.`)
   },
   disconnectAgent: (id) => {
     const agent = get().agents.find((a) => a.id === id)
     set((s) => ({ agents: s.agents.filter((a) => a.id !== id) }))
+    const clients = getClients()
+    if (clients) {
+      void clients.agent.disconnect({ workspaceId: '', agentId: id }).catch(() => {})
+    }
     if (agent) get().showToast(`${agent.name} disconnected and its token revoked`)
   },
 
-  toggleTransferPause: (id) =>
+  toggleTransferPause: (id) => {
+    const cur = get().transfers.find((t) => t.id === id)
     set((s) => ({
       transfers: s.transfers.map((t) => (t.id === id ? { ...t, paused: !t.paused } : t)),
-    })),
+    }))
+    const clients = getClients()
+    if (clients && cur) {
+      void (cur.paused
+        ? clients.transfer.resume({ workspaceId: '', transferId: id })
+        : clients.transfer.pause({ workspaceId: '', transferId: id })
+      ).catch(() => {})
+    }
+  },
   cancelTransfer: (id) => {
     set((s) => ({ transfers: s.transfers.filter((t) => t.id !== id) }))
+    const clients = getClients()
+    if (clients) {
+      void clients.transfer.cancel({ workspaceId: '', transferId: id }).catch(() => {})
+    }
     get().showToast('Transfer cancelled')
   },
-  pauseAllTransfers: () =>
+  pauseAllTransfers: () => {
     set((s) => ({
       transfers: s.transfers.map((t) => (t.progress < 100 ? { ...t, paused: true } : t)),
-    })),
-  resumeAllTransfers: () =>
+    }))
+    const clients = getClients()
+    if (clients) {
+      void clients.transfer.pauseAll({ workspaceId: '' }).catch(() => {})
+    }
+  },
+  resumeAllTransfers: () => {
     set((s) => ({
       transfers: s.transfers.map((t) => (t.progress < 100 ? { ...t, paused: false } : t)),
-    })),
+    }))
+    const clients = getClients()
+    if (clients) {
+      void clients.transfer.resumeAll({ workspaceId: '' }).catch(() => {})
+    }
+  },
   tickTransfers: () =>
     set((s) => ({
       transfers: s.transfers.map((t) => {
@@ -261,7 +396,7 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
       folderId: assignModal.folderId ?? 'marketing',
       folderPath: assignModal.folderPath || 'Marketing',
       kind: assignModal.kind ?? kindFromName(assignModal.fileName),
-      assignedBy: 'Maya Chen',
+      assignedBy: get().currentUser.name,
       assignedToId: assigneeId,
       status,
       instructions: instructions.trim() || 'Review and process this file in your workspace.',
@@ -276,7 +411,7 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
       activity: [
         {
           id: `act-${Date.now()}`,
-          actorName: 'Maya Chen',
+          actorName: get().currentUser.name,
           actorType: 'human',
           action: `assigned to ${assigneeName}`,
           target: assignModal.fileName,
@@ -287,12 +422,49 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
       ],
       assignModal: { open: false, fileName: '', folderPath: '' },
     })
+    const clients = getClients()
+    if (clients && assignModal.fileId) {
+      void clients.assignment
+        .assign({
+          workspaceId: '',
+          targetType: 'file',
+          targetId: assignModal.fileId,
+          assigneeId,
+          assigneeType: agent ? ActorType.AGENT : ActorType.HUMAN,
+          instructions: newAssignment.instructions,
+          status:
+            status === 'Needs review'
+              ? ProtoAssignmentStatus.NEEDS_REVIEW
+              : status === 'Approved'
+                ? ProtoAssignmentStatus.APPROVED
+                : ProtoAssignmentStatus.IN_PROGRESS,
+          dueAtMs: 0n,
+          clientId: newAssignment.id,
+        })
+        .catch(() => {})
+    }
     get().showToast(`${assignModal.fileName} assigned to ${assigneeName}`)
   },
   updateAssignmentStatus: (id, status) => {
     set((s) => ({
       assignments: s.assignments.map((a) => (a.id === id ? { ...a, status, updatedAt: 'Just now' } : a)),
     }))
+    const clients = getClients()
+    if (clients) {
+      void clients.assignment
+        .updateStatus({
+          workspaceId: '',
+          assignmentId: id,
+          status:
+            status === 'Needs review'
+              ? ProtoAssignmentStatus.NEEDS_REVIEW
+              : status === 'Approved'
+                ? ProtoAssignmentStatus.APPROVED
+                : ProtoAssignmentStatus.IN_PROGRESS,
+          note: '',
+        })
+        .catch(() => {})
+    }
     get().showToast(`Marked as ${status.toLowerCase()}`)
   },
   requestAssignmentUpdate: (id) => {
@@ -303,6 +475,10 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
           : a
       ),
     }))
+    const clients = getClients()
+    if (clients) {
+      void clients.assignment.requestRedo({ workspaceId: '', assignmentId: id, note: '' }).catch(() => {})
+    }
     get().showToast('Asked the assignee to redo it with the latest sources')
   },
 
@@ -316,7 +492,7 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
       folderId,
       name: fileName,
       kind,
-      owner: 'Maya Chen',
+      owner: get().currentUser.name,
       status: 'Current',
       size,
       updatedAt: 'Just now',
@@ -324,18 +500,18 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
     const newTransfer: TransferItem = {
       id: `tr-${Date.now()}`,
       fileName,
-      folderPath: folder?.name ?? 'Marketing',
+      folderPath: folder?.name ?? 'Shared',
       kind,
-      from: 'Maya Chen',
+      from: get().currentUser.name,
       direction: 'outgoing',
       connection: 'Direct P2P',
       progress: 12,
-      speed: '108 MB/s',
+      speed: '—',
       size,
-      eta: '4s',
+      eta: '—',
       paused: false,
-      chunks: 48,
-      sources: [{ source: 'LAN peer', label: 'This Mac', share: 100 }],
+      chunks: 1,
+      sources: [{ source: 'LAN peer', label: 'This device', share: 100 }],
     }
     set((s) => ({
       files: [newFile, ...s.files],
@@ -343,7 +519,7 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
       activity: [
         {
           id: `act-${Date.now()}`,
-          actorName: 'Maya Chen',
+          actorName: get().currentUser.name,
           actorType: 'human',
           action: 'dropped',
           target: fileName,
@@ -363,22 +539,55 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
         {
           id: name.toLowerCase().replace(/\s+/g, '-'),
           name,
-          owner: 'Maya Chen',
+          owner: get().currentUser.name,
           storage: 'On demand',
           encrypted: true,
           description: `Shared workspace folder for ${name}.`,
-          access: [{ id: 'tm-maya', name: 'Maya Chen', type: 'human', initials: 'MC', role: 'Owner' }],
+          access: [{ id: get().currentUser.id, name: get().currentUser.name, type: 'human', initials: get().currentUser.initials, role: 'Owner' }],
         },
       ],
     }))
+    const clients = getClients()
+    if (clients) {
+      void clients.folder
+        .createFolder({
+          workspaceId: '',
+          name,
+          description: `Shared workspace folder for ${name}.`,
+          storage: 1,
+          clientId: '',
+        })
+        .catch(() => {})
+    }
     get().showToast(`Folder “${name}” created`)
   },
-  setFolderRole: (folderId, entryId, role) =>
+  setFolderRole: (folderId, entryId, role) => {
     set((s) => ({
       folders: s.folders.map((f) =>
         f.id === folderId ? { ...f, access: f.access.map((e) => (e.id === entryId ? { ...e, role } : e)) } : f
       ),
-    })),
+    }))
+    const clients = getClients()
+    if (clients) {
+      void clients.folder
+        .setFolderRole({
+          workspaceId: '',
+          folderId,
+          actorId: entryId,
+          actorType: ActorType.HUMAN,
+          role:
+            role === 'Owner'
+              ? ProtoFolderRole.OWNER
+              : role === 'Scoped access'
+                ? ProtoFolderRole.SCOPED_ACCESS
+                : role === 'Read only'
+                  ? ProtoFolderRole.READ_ONLY
+                  : ProtoFolderRole.CAN_EDIT,
+          pathPrefix: '',
+        })
+        .catch(() => {})
+    }
+  },
   markFileCurrent: (fileId) => {
     set((s) => ({
       files: s.files.map((f) =>
@@ -392,6 +601,10 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
           : f
       ),
     }))
+    const clients = getClients()
+    if (clients) {
+      void clients.file.markCurrent({ workspaceId: '', fileId }).catch(() => {})
+    }
     get().showToast('Marked as current')
   },
 
@@ -400,11 +613,19 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
     set((s) => ({
       branches: s.branches.map((b) => (b.id === id ? { ...b, status: 'Merged', staleWarning: undefined } : b)),
     }))
+    const clients = getClients()
+    if (clients) {
+      void clients.branch.merge({ workspaceId: '', branchId: id }).catch(() => {})
+    }
     if (br) get().showToast(`Merged ${br.name} (${br.changes.length} files)`)
   },
   discardBranch: (id) => {
     const br = get().branches.find((b) => b.id === id)
     set((s) => ({ branches: s.branches.map((b) => (b.id === id ? { ...b, status: 'Discarded' } : b)) }))
+    const clients = getClients()
+    if (clients) {
+      void clients.branch.discard({ workspaceId: '', branchId: id }).catch(() => {})
+    }
     if (br) get().showToast(`Discarded ${br.name}. Nothing touched the main drive.`)
   },
   rebaseBranch: (id) => {
@@ -413,10 +634,20 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => ({
         b.id === id ? { ...b, staleWarning: undefined, conflictWith: undefined, status: 'Ready for review' } : b
       ),
     }))
+    const clients = getClients()
+    if (clients) {
+      void clients.branch.rebase({ workspaceId: '', branchId: id }).catch(() => {})
+    }
     get().showToast('Re-ran on the latest files')
   },
 
-  markNotificationsRead: () => set((s) => ({ notifications: s.notifications.map((n) => ({ ...n, unread: false })) })),
+  markNotificationsRead: () => {
+    set((s) => ({ notifications: s.notifications.map((n) => ({ ...n, unread: false })) }))
+    const clients = getClients()
+    if (clients) {
+      void clients.notification.markAllRead({ workspaceId: '' }).catch(() => {})
+    }
+  },
 }))
 
 /** Look up a person or agent by id. */
