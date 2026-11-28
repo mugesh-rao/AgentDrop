@@ -1,0 +1,161 @@
+@import "tailwindcss";
+
+/*
+  AgentDrop design tokens
+  Warm off-white frame + soft cards (Flow-style) with the cobalt brand from the logo.
+  To re-theme the accent, change the --color-brand-* scale only.
+*/
+@theme {
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-serif: "Newsreader", "Iowan Old Style", Georgia, serif;
+  --font-mono: "JetBrains Mono", "SF Mono", ui-monospace, Consolas, monospace;
+
+  /* Surfaces */
+  --color-frame: #F2F0EB;
+  --color-panel: #FBFAF8;
+  --color-card: #F4F2ED;
+  --color-card-hover: #EFECE6;
+  --color-pill: #E8E4DC;
+  --color-pill-strong: #DFDAD0;
+  --color-line: #E6E2DA;
+  --color-line-strong: #D8D3C9;
+
+  /* Ink */
+  --color-ink: #1C1C1A;
+  --color-ink-2: #3A3936;
+  --color-muted: #73716B;
+  --color-faint: #A6A39C;
+
+  /* Brand (cobalt, from the sliced-drop logo) */
+  --color-brand-50: #F1F5FF;
+  --color-brand-100: #E4ECFF;
+  --color-brand-200: #CCDBFF;
+  --color-brand-300: #A6C0FF;
+  --color-brand-400: #739DFF;
+  --color-brand-500: #3D78FF;
+  --color-brand-600: #0B5FFF;
+  --color-brand-700: #0A4ED6;
+  --color-brand-800: #0B3FA8;
+  --color-brand-900: #0B1F4D;
+
+  /* Status */
+  --color-lav-bg: #EFE5FB;
+  --color-lav-ink: #6A3FA3;
+  --color-lav-line: #C3A3EA;
+  --color-ok-bg: #E1F3E7;
+  --color-ok-ink: #22764A;
+  --color-ok-dot: #2FA35F;
+  --color-warn-bg: #FCF0DC;
+  --color-warn-line: #F0D19D;
+  --color-warn-ink: #8F5B14;
+  --color-bad-bg: #FBE4E1;
+  --color-bad-ink: #B2392F;
+  --color-bad-dot: #E0524A;
+  --color-heat-0: #EAE7E0;
+  --color-streak: #F2C796;
+
+  --shadow-pop: 0 24px 60px -16px rgba(28, 24, 16, 0.28), 0 0 0 1px rgba(28, 24, 16, 0.06);
+  --shadow-soft: 0 1px 2px rgba(28, 24, 16, 0.05);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    font-family: var(--font-sans);
+    background-color: var(--color-frame);
+    color: var(--color-ink);
+    -webkit-font-smoothing: antialiased;
+    letter-spacing: -0.006em;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-brand-500);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+
+  ::selection {
+    background: var(--color-brand-100);
+    color: var(--color-brand-800);
+  }
+}
+
+@layer components {
+  /* Tiny uppercase label used under big numbers (WORDS PER MINUTE style) */
+  .eyebrow {
+    font-size: 10.5px;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+  }
+
+  .scroll-thin {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line-strong) transparent;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes pulse-dot {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.animate-pop {
+  animation: pop-in 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.animate-fade {
+  animation: fade-in 140ms ease-out;
+}
+
+.animate-live {
+  animation: pulse-dot 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-pop,
+  .animate-fade,
+  .animate-live {
+    animation: none;
+  }
+}
